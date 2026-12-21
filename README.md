@@ -94,7 +94,7 @@ The same `damage_curve()` call, the same "silence and do not retrain" rule, two 
 
 <a id="said-plainly"></a>
 
-## Said plainly: what did not work
+## Limitations
 
 - Synapse counts used as weights **hurt** the nose: −0.0175 accuracy, worse in 20 of 20 seeds.
 - The MLP beats the fly nose on raw accuracy; the fly wins on memory and on Kenyon-cell damage.
