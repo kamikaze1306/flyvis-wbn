@@ -1,7 +1,5 @@
 # Wired by Nature: Vision half (Achyut): results explained for the presentation
 
-> **For the Claude building the slides:** this file explains every result from the vision half of the project. It covers what each file and figure is, what the numbers mean, and which claims they support or do not support. Every number below comes from the CSV files in `achyut-vision/results/`. Figures are in `achyut-vision/figures/`. Make no claim that is stronger than the one written here. Several results **go against** the original hypothesis, and the slides should say so plainly. The professor grades ideas, ablations and analysis, not whether the model wins.
-
 ---
 
 ## 1. What the vision half asks
