@@ -1,0 +1,9 @@
+# Python 3.9-3.12 required by flyvis. Install the CUDA build of torch FIRST (see README).
+flyvis==1.2.0
+numpy
+pandas
+scikit-learn
+matplotlib
+joblib
+jupyterlab
+ipykernel
