@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flyvis</title>
+<meta name="claude:search" content="Flyvis is an interactive 3D hologram of a fruit fly whose head holds two connectome-built circuits: the smell-learning mushroom body and the optic lobe of the eye. Visitors fly the camera into the brain, rewire and lesion the circuits, change code sparsity, play sensor drift and silence eye cell types while readouts show measured accuracy. Retro holographic look: dot-cloud fly, scanlines, serif titles and dot-matrix figures on near-black.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600&family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#050b0c;--ink:#e6f1ee;--dim:#8ea6a1;--rule:rgba(230,241,238,.16);--holo:#8ff0e8;--rose:#ff6fae;--lilac:#b7a8ff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0;cursor:grab;touch-action:pan-y}
+#gl:active{cursor:grabbing}
+.scrim{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,var(--bg) 0,rgba(5,11,12,.9) 30%,rgba(5,11,12,0) 50%)}
+.scan{position:fixed;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(to bottom,rgba(143,240,232,.03) 0 1px,transparent 1px 4px)}
+header{position:fixed;top:0;left:0;right:0;z-index:6;display:flex;align-items:center;gap:20px;padding:12px max(5vw,16px);background:linear-gradient(var(--bg) 40%,rgba(5,11,12,0))}
+header b{font:400 30px/1 "Instrument Serif",serif;letter-spacing:.01em;flex:none}
+nav{display:flex;gap:2px;overflow-x:auto;margin-left:auto}
+nav a{flex:none;color:var(--dim);text-decoration:none;font-size:14px;padding:12px 9px;border-bottom:1px solid transparent}
+nav a.on{color:var(--ink);border-color:var(--holo)}
+nav a:hover{color:var(--ink)}
+main{position:relative;z-index:3;pointer-events:none}
+section{min-height:100vh;display:flex;align-items:center;padding:110px max(5vw,16px) 70px}
+.col{pointer-events:auto;width:min(430px,100%)}
+.kick{font-size:14px;color:var(--holo);margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.kick::before{content:"";width:26px;height:1px;background:var(--holo)}
+h1{font:400 clamp(72px,9vw,132px)/.9 "Instrument Serif",serif;margin:0 0 18px;letter-spacing:-.01em}
+h2{font:400 clamp(32px,3.6vw,46px)/1.05 "Instrument Serif",serif;margin:0 0 16px}
+h2 i,h1 i{font-style:italic}
+.lede{font:400 clamp(21px,2vw,25px)/1.3 "Instrument Serif",serif;color:var(--ink);margin:0 0 22px}
+p{margin:0 0 14px}
+.dim{color:var(--dim)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--rule);margin:26px 0 0}
+.figs div{padding:14px 12px 0 0}
+.figs div+div{padding-left:14px;border-left:1px solid var(--rule)}
+.n{white-space:nowrap;font:400 clamp(30px,3.2vw,40px)/1 DotGothic16,monospace;color:var(--holo);display:block;margin-bottom:8px}
+.n.r{color:var(--rose)}
+.figs span,.read span{font-size:13px;color:var(--dim);display:block;line-height:1.4}
+.seg{display:flex;flex-wrap:wrap;gap:0 18px;margin:12px 0 16px;border-bottom:1px solid var(--rule)}
+button{font:500 15px "Hanken Grotesk",sans-serif;color:var(--dim);background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;min-height:44px;padding:0 2px;cursor:pointer}
+button:hover{color:var(--ink)}
+button[aria-pressed=true]{color:var(--ink);border-color:var(--holo)}
+.go{border:1px solid var(--rule);padding:0 16px;color:var(--ink);margin:4px 0 10px}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--rose);height:44px;margin:0}
+label{font-size:14px;color:var(--dim);display:block}
+label b{color:var(--ink);font-weight:600}
+select{font:16px "Hanken Grotesk",sans-serif;color:var(--ink);background:var(--bg);border:0;border-bottom:1px solid var(--rule);min-height:44px;width:100%;margin:2px 0 8px}
+.bars{display:grid;gap:10px;margin:14px 0 18px}
+.bar{display:grid;grid-template-columns:8.6em minmax(0,1fr) 3.6em;gap:12px;align-items:center;font-size:14px}
+.bar s{display:block;height:1px;background:var(--rule);position:relative;text-decoration:none}
+.bar i{display:block;position:absolute;left:0;top:-1px;height:3px;background:var(--holo);transition:width .35s}
+.bar i::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:inherit}
+.bar i.r{background:var(--rose)}.bar i.l{background:var(--lilac)}
+.bar em{font:400 18px DotGothic16,monospace;font-style:normal;text-align:end}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:8px 0 16px}
+.read .n{font-size:30px}
+.note{font-size:13px;color:var(--dim);border-top:1px solid var(--rule);padding-top:10px;margin-top:6px}
+.hub{color:var(--rose)}
+ul{padding:0;margin:10px 0 16px;list-style:none}
+li{padding:9px 0;border-top:1px solid var(--rule)}
+svg text{font:400 13px DotGothic16,monospace;fill:var(--dim)}
+#hex{width:180px;height:180px;display:block;margin:4px 0 12px}
+.stimrow canvas{flex:none}.stimrow{display:flex;gap:16px;align-items:center}
+.stimrow p{font-size:14px;color:var(--dim)}
+#tag{position:fixed;z-index:3;pointer-events:none;font:400 16px DotGothic16,monospace;color:var(--rose);transform:translate(14px,-50%);display:none}
+.hint{position:fixed;right:max(5vw,16px);bottom:16px;z-index:4;font-size:13px;color:var(--dim);pointer-events:none}
+footer{position:relative;z-index:3;padding:36px max(5vw,16px) 48px;color:var(--dim);font-size:13px;border-top:1px solid var(--rule);background:var(--bg);display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
+footer b{font:400 26px "Instrument Serif",serif;color:var(--ink)}
+footer p{max-width:70ch;margin:0}
+@media(max-width:860px){.scrim{background:linear-gradient(0deg,var(--bg) 0,rgba(5,11,12,.94) 48%,rgba(5,11,12,0) 66%)}section{align-items:flex-end;padding-top:52vh}.col{width:100%}header b{font-size:24px}#tag,.hint{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.bar i{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Hologram of a fruit fly made of light points; its head holds the smell circuit and the eye circuit, which the camera flies into as you scroll. Drag to turn it."></canvas>
+<div class="scrim"></div><div class="scan"></div><div id="tag"></div>
+<header>
+  <b>Flyvis</b>
+  <nav aria-label="Sections">
+    <a href="#hero">Fly</a><a href="#rewire">Rewire</a><a href="#lesion">Lesion</a><a href="#sparse">Sparsity</a><a href="#drift">Drift</a><a href="#structure">Structure</a><a href="#vision">Eye</a><a href="#silence">Silence</a><a href="#brittle">Damage</a><a href="#limits">Limits</a>
+  </nav>
+</header>
+<main>
+<section id="hero"><div class="col">
+  <p class="kick">A connectome deep-learning project</p>
+  <h1>Flyvis</h1>
+  <p class="lede">We rebuilt a fruit fly’s nose and eye from its wiring diagram, then broke both with the same lesion toolkit. The nose forgets five times less than a network its size. The eye never misses a looming threat, until 1% of its neurons go dark.</p>
+  <div class="figs">
+    <div><b class="n">0.038</b><span>forgetting, fly nose; a matched MLP forgets 0.207</span></div>
+    <div><b class="n">5/5</b><span>seeds where the fly eye learns looming; matched CNN 2 / 5</span></div>
+    <div><b class="n r">1%</b><span>of eye neurons lost sends it to chance</span></div>
+  </div>
+</div></section>
+
+<section id="rewire"><div class="col">
+  <p class="kick">The nose · mushroom body</p>
+  <h2>The benefit lives in the <i>degree pattern</i>, not the exact partners</h2>
+  <p>Inside the head, 139 projection neurons from the antennae feed 1,870 Kenyon cells through 9,928 real connections. Swap the wiring: a shuffle keeps each neuron’s connection count, random wiring keeps only the total, so the hubs vanish.</p>
+  <div class="seg" role="group" aria-label="Wiring">
+    <button id="w-real" aria-pressed="true">Real connectome</button><button id="w-shuffled" aria-pressed="false">Degree shuffle</button><button id="w-random" aria-pressed="false">Random</button>
+  </div>
+  <div class="bars" id="wbars"></div>
+  <p class="dim">Real and shuffled tie (−0.002, p = 0.54); both beat random by about 0.013 (Holm p ≤ 0.034) on the right side. The left-side replication was not significant, so it is a weak effect.</p>
+  <p class="note">Mean accuracy over time on drifting gas sensors, 20 seeds. Circuit drawn to the right hemisphere’s counts and degrees; positions are schematic.</p>
+</div></section>
+
+<section id="lesion"><div class="col">
+  <p class="kick">The nose · damage</p>
+  <h2>Hit the hubs and the real wiring shows an <i>Achilles heel</i></h2>
+  <p>Silence neurons without retraining. The top 10% of projection neurons hold <span class="hub">35%</span> of all connections in the real wiring, against 12% in random wiring.</p>
+  <div class="seg" role="group" aria-label="Population"><button id="p-pn" aria-pressed="true">Projection neurons</button><button id="p-kc" aria-pressed="false">Kenyon cells</button></div>
+  <div class="seg" role="group" aria-label="Attack"><button id="m-hub" aria-pressed="true">Hubs first</button><button id="m-random" aria-pressed="false">At random</button></div>
+  <label for="frac">Neurons removed <b id="fracv">20%</b></label>
+  <input id="frac" type="range" min="0" max="10" value="3" step="1">
+  <div class="bars" id="lbars"></div>
+  <div class="read"><div><b class="n" id="lx-e2">52%</b><span>connections cut, real wiring</span></div><div><b class="n" id="lx-d">+0.13</b><span>robustness, real minus MLP</span></div></div>
+  <p class="note">Severed wiring turns rose in the hologram. Mean of 20 seeds; robustness is mean accuracy from 0 to 90% removed.</p>
+</div></section>
+
+<section id="sparse"><div class="col">
+  <p class="kick">The nose · inhibition</p>
+  <h2>Sparser codes learn better: <i>2%</i> beats everyone firing</h2>
+  <p>The APL neuron inhibits Kenyon cells so only a few fire per smell. Turn the inhibition down and watch the code smear across the calyx.</p>
+  <div class="seg" role="group" aria-label="Active Kenyon cells" id="sp"></div>
+  <div class="read"><div><b class="n" id="sp-acc">0.801</b><span>mean accuracy over time</span></div><div><b class="n" id="sp-ov">0.618</b><span>overlap between odour codes</span></div><div><b class="n" id="sp-n">94</b><span>cells active per smell</span></div></div>
+  <p class="note">Right side, 20 seeds. From 2% to 100% active, accuracy falls from 0.820 to 0.667.</p>
+</div></section>
+
+<section id="drift"><div class="col">
+  <p class="kick">The nose · continual learning</p>
+  <h2>Three years of sensor drift: the MLP learns fast and <i>forgets</i></h2>
+  <p>Ten batches of gas-sensor readings arrive in order, each shifted by drift. Accuracy on everything seen so far:</p>
+  <button class="go" id="play">Play the 36 months</button>
+  <svg id="chart" width="100%" height="190" role="img" aria-label="Accuracy on seen batches for the fly model and the MLP across ten batches"></svg>
+  <div class="read"><div><b class="n">0.038</b><span>fly forgetting</span></div><div><b class="n r">0.207</b><span>MLP forgetting</span></div><div><b class="n">0.868</b><span>MLP mean accuracy, fly 0.801</span></div></div>
+  <p class="note">Same budget: 11,220 parameters for the fly, 11,248 for the MLP. Synaptic decay trades plasticity for forgetting (0.038 → 0.264).</p>
+</div></section>
+
+<section id="structure"><div class="col">
+  <p class="kick">The nose · graph structure</p>
+  <h2>The wiring hides structure that <i>chance cannot make</i></h2>
+  <ul>
+    <li>Three communities of co-converging projection neurons; modularity z = 38.7 against 100 degree-preserving shuffles.</li>
+    <li>Kenyon cells sample sister neurons of one glomerulus more than chance (z = 8.6).</li>
+    <li>The same five hubs top both hemispheres: <span class="hub">DC1, DP1m, DM1, VA2, DM4</span>.</li>
+    <li>Kenyon-cell inputs are more regular than random (dispersion 0.56 vs 0.96).</li>
+  </ul>
+  <p class="note">The hologram colours projection neurons by community; eight of the ten biggest hubs share one. In learning tests the structure adds little beyond the degree pattern.</p>
+</div></section>
+
+<section id="vision"><div class="col">
+  <p class="kick">The eye · looming</p>
+  <h2>The fly eye spots a looming threat in <i>every</i> seed</h2>
+  <p>The eye model, 734 frozen parameters across 34 output cell types, feeds a linear readout that tells four movies apart. Watch the stimulus play across the 721 facets of the hologram’s eye.</p>
+  <div class="seg" role="group" aria-label="Stimulus" id="stim"></div>
+  <div class="stimrow"><canvas id="hex" width="360" height="360" aria-label="The 721-column fly retina showing the selected stimulus"></canvas><p>Dim darkens like Loom but never expands, so a darkness detector fails it.</p></div>
+  <div class="bars" id="vmain"></div>
+  <p class="note">Test accuracy, chance 0.25. The matched CNN learned in 2 of 5 seeds, the 4× CNN in 3 of 5. A raw-photoreceptor readout also reaches 0.992, so the clean task is easy: the fly eye’s edge is that it never fails to learn.</p>
+</div></section>
+
+<section id="silence"><div class="col">
+  <p class="kick">The eye · cell types</p>
+  <h2>Silence one cell type and the eye can <i>go blind</i></h2>
+  <p>Behind the eye sits the optic-lobe wiring: 65 cell types and 605 type-to-type connections, from photoreceptors to the T4/T5 motion cells. Rose marks the types the readout can’t live without. Click a node or pick a type.</p>
+  <label for="ct">Cell type to silence</label>
+  <select id="ct"></select>
+  <div class="read"><div><b class="n" id="ct-acc">0.250</b><span>accuracy when silenced</span></div><div><b class="n" id="ct-deg">426.6</b><span>connections per neuron</span></div><div><b class="n" id="ct-io">18 / 20</b><span>input / output types</span></div></div>
+  <p class="dim">19 of 57 types drop the eye to chance alone; 8 change nothing. Connection count barely predicts which (rank correlation 0.22).</p>
+  <div class="seg" role="group" aria-label="Optic lobe wiring"><button id="e-real" aria-pressed="true">Real wiring</button><button id="e-shuf" aria-pressed="false">Shuffled, seed 0</button></div>
+  <p class="note">The shuffle keeps every type’s in- and out-degree and rewires 364 of 605 edges. Retraining on it is the stretch goal: the real-wiring run finished 93,000 iterations in 5 h 40 min on the RTX 4060; the shuffled run reached 55,656 before its log ends, so there is no comparison yet.</p>
+</div></section>
+
+<section id="brittle"><div class="col">
+  <p class="kick">The eye · damage</p>
+  <h2>Same lesion tool, opposite answer: the eye is <i>brittle</i> where the nose was tough</h2>
+  <div class="seg" role="group" aria-label="Attack"><button id="vm-hub" aria-pressed="true">Hubs first</button><button id="vm-random" aria-pressed="false">At random</button></div>
+  <label for="vfrac">Units removed <b id="vfracv">1%</b></label>
+  <input id="vfrac" type="range" min="0" max="7" value="1" step="1">
+  <div class="bars" id="vbars"></div>
+  <p class="dim">One percent of the eye’s 39,900 neurons, and it is at chance. The matched CNN still scores 0.91 with half its units gone at random.</p>
+  <label>Input noise and contrast</label>
+  <div class="seg" role="group" aria-label="Condition" id="rc"></div>
+  <div class="bars" id="rbars"></div>
+  <p class="note">Damage: mean of 3 seeds, readout not retrained, the harshest test. Robustness: 5 seeds, 1 for the retina baseline.</p>
+</div></section>
+
+<section id="limits"><div class="col">
+  <p class="kick">Said plainly</p>
+  <h2>What did not work</h2>
+  <ul>
+    <li>Synapse counts as weights hurt the nose: −0.0175 accuracy, worse in 20 of 20 seeds.</li>
+    <li>The MLP beats the fly nose on raw accuracy; the fly wins on memory and on Kenyon-cell damage.</li>
+    <li>Real vs shuffled wiring is never significant in the nose.</li>
+    <li>Hub attacks on projection neurons hurt real wiring more than random wiring (−0.078, 19 of 20 seeds).</li>
+    <li>The fly eye is the least noise-tolerant model: 0.337 at noise 0.05, against 0.698 for a raw-retina readout.</li>
+    <li>The shuffled-wiring retrain of the eye did not finish in time.</li>
+  </ul>
+  <p class="note">Reproductions: MNIST-20 0.814 after five tasks (paper 0.86); CIFAR-100 0.509 final.</p>
+</div></section>
+</main>
+<footer><b>Flyvis</b><p>Nose numbers from the olfaction results (experiments 01 to 11, 20 seeds unless noted). Eye numbers from 02_main_results, 02_robustness, 03_damage_vision and 03_celltype_silencing. Optic-lobe wiring from the flyvis fib25-fib19 v2.2 connectome and shuffled_connectome_seed0. The fly and the circuit positions are drawn by hand; counts and degrees follow the data.</p></footer>
+<div class="hint">Drag to turn the fly</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const D={"damage": {"kc_hub": {"kc_degree": [0.828, 0.816, 0.806, 0.781, 0.758, 0.721, 0.689, 0.656, 0.61, 0.56, 0.447], "mlp": [0.804, 0.763, 0.727, 0.678, 0.62, 0.558, 0.514, 0.485, 0.381, 0.33, 0.277], "pn_degree": [0.816, 0.805, 0.792, 0.767, 0.737, 0.706, 0.67, 0.613, 0.535, 0.447, 0.331], "random": [0.82, 0.806, 0.794, 0.764, 0.733, 0.699, 0.666, 0.617, 0.572, 0.485, 0.33], "real": [0.829, 0.816, 0.807, 0.784, 0.748, 0.712, 0.672, 0.629, 0.57, 0.524, 0.423], "shuffled": [0.832, 0.821, 0.81, 0.783, 0.753, 0.717, 0.683, 0.649, 0.592, 0.508, 0.37]}, "kc_random": {"kc_degree": [0.828, 0.825, 0.814, 0.806, 0.787, 0.767, 0.746, 0.711, 0.67, 0.636, 0.585], "mlp": [0.804, 0.787, 0.779, 0.714, 0.702, 0.65, 0.567, 0.549, 0.482, 0.412, 0.326], "pn_degree": [0.816, 0.81, 0.803, 0.792, 0.775, 0.756, 0.732, 0.707, 0.657, 0.627, 0.577], "random": [0.82, 0.813, 0.811, 0.794, 0.779, 0.758, 0.729, 0.71, 0.672, 0.631, 0.574], "real": [0.829, 0.823, 0.816, 0.805, 0.785, 0.765, 0.742, 0.717, 0.686, 0.638, 0.559], "shuffled": [0.832, 0.827, 0.817, 0.806, 0.789, 0.766, 0.747, 0.71, 0.691, 0.635, 0.574]}, "pn_hub": {"kc_degree": [0.828, 0.807, 0.777, 0.739, 0.706, 0.66, 0.635, 0.607, 0.564, 0.496, 0.404], "mlp": [0.804, 0.771, 0.731, 0.664, 0.619, 0.585, 0.544, 0.477, 0.448, 0.392, 0.313], "pn_degree": [0.816, 0.733, 0.703, 0.641, 0.615, 0.551, 0.515, 0.467, 0.42, 0.37, 0.284], "random": [0.82, 0.795, 0.778, 0.736, 0.694, 0.663, 0.625, 0.585, 0.548, 0.459, 0.379], "real": [0.829, 0.746, 0.707, 0.662, 0.623, 0.571, 0.529, 0.486, 0.405, 0.375, 0.291], "shuffled": [0.832, 0.747, 0.702, 0.649, 0.624, 0.565, 0.513, 0.472, 0.408, 0.351, 0.266]}, "pn_random": {"kc_degree": [0.828, 0.805, 0.796, 0.742, 0.726, 0.676, 0.633, 0.608, 0.564, 0.477, 0.404], "mlp": [0.804, 0.789, 0.778, 0.753, 0.737, 0.717, 0.683, 0.669, 0.569, 0.522, 0.402], "pn_degree": [0.816, 0.797, 0.781, 0.727, 0.718, 0.647, 0.638, 0.602, 0.558, 0.477, 0.362], "random": [0.82, 0.795, 0.774, 0.747, 0.704, 0.66, 0.63, 0.602, 0.559, 0.481, 0.384], "real": [0.829, 0.807, 0.784, 0.735, 0.716, 0.66, 0.629, 0.602, 0.554, 0.482, 0.37], "shuffled": [0.832, 0.807, 0.795, 0.737, 0.716, 0.659, 0.638, 0.603, 0.564, 0.477, 0.361]}}, "fractions": [0.0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], "edges": {"pn_hub": {"real": [0.0, 0.223, 0.349, 0.518, 0.635, 0.731, 0.814, 0.882, 0.939, 0.979, 0.997], "random": [0.0, 0.063, 0.122, 0.235, 0.344, 0.448, 0.55, 0.642, 0.738, 0.831, 0.919]}, "pn_random": {"real": [0.0, 0.042, 0.103, 0.205, 0.293, 0.392, 0.494, 0.593, 0.698, 0.791, 0.893], "random": [0.0, 0.05, 0.102, 0.202, 0.301, 0.402, 0.506, 0.595, 0.698, 0.797, 0.899]}, "kc_hub": {"real": [0.0, 0.085, 0.16, 0.293, 0.414, 0.527, 0.628, 0.722, 0.809, 0.884, 0.951], "random": [0.0, 0.098, 0.18, 0.324, 0.453, 0.566, 0.667, 0.761, 0.839, 0.911, 0.967]}, "kc_random": {"real": [0.0, 0.05, 0.1, 0.2, 0.299, 0.4, 0.499, 0.6, 0.699, 0.799, 0.9], "random": [0.0, 0.051, 0.099, 0.197, 0.299, 0.4, 0.5, 0.6, 0.701, 0.8, 0.9]}}, "curve": {"real": [0.805, 0.65, 0.825, 0.814, 0.812, 0.793, 0.821, 0.824, 0.837, 0.829], "shuffled": [0.804, 0.649, 0.826, 0.812, 0.817, 0.794, 0.828, 0.825, 0.841, 0.832], "kc_degree": [0.809, 0.648, 0.816, 0.814, 0.811, 0.783, 0.815, 0.816, 0.833, 0.828], "pn_degree": [0.802, 0.643, 0.823, 0.805, 0.81, 0.785, 0.817, 0.814, 0.829, 0.816], "random": [0.802, 0.626, 0.813, 0.802, 0.803, 0.781, 0.807, 0.809, 0.825, 0.82], "mlp": [0.952, 0.921, 0.887, 0.919, 0.916, 0.914, 0.921, 0.712, 0.74, 0.804]}};D.fr=[0,.05,.1,.2,.3,.4,.5,.6,.7,.8,.9];
+const V={"names": ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "L1", "L2", "L3", "L4", "L5", "Lawf1", "Lawf2", "Am", "C2", "C3", "CT1(Lo1)", "CT1(M10)", "Mi1", "Mi2", "Mi3", "Mi4", "Mi9", "Mi10", "Mi11", "Mi12", "Mi13", "Mi14", "Mi15", "T1", "T2", "T2a", "T3", "T4a", "T4b", "T4c", "T4d", "T5a", "T5b", "T5c", "T5d", "Tm1", "Tm2", "Tm3", "Tm4", "Tm5Y", "Tm5a", "Tm5b", "Tm5c", "Tm9", "Tm16", "Tm20", "Tm28", "Tm30", "TmY3", "TmY4", "TmY5a", "TmY9", "TmY10", "TmY13", "TmY14", "TmY15", "TmY18"], "er": [[0, 8, -1], [0, 9, -1], [0, 10, -1], [0, 15, -1], [0, 31, -1], [1, 8, -1], [1, 9, -1], [1, 10, -1], [1, 15, -1], [1, 31, -1], [2, 8, -1], [2, 9, -1], [2, 10, -1], [2, 15, -1], [2, 31, -1], [3, 8, -1], [3, 9, -1], [3, 10, -1], [3, 15, -1], [3, 31, -1], [4, 8, -1], [4, 9, -1], [4, 10, -1], [4, 15, -1], [4, 31, -1], [5, 8, -1], [5, 9, -1], [5, 10, -1], [5, 15, -1], [5, 31, -1], [6, 7, -1], [6, 24, -1], [6, 30, -1], [6, 48, -1], [6, 49, -1], [7, 6, -1], [7, 8, -1], [7, 10, -1], [7, 20, 1], [7, 23, 1], [7, 24, 1], [7, 30, 1], [7, 50, -1], [7, 53, -1], [8, 12, -1], [8, 14, -1], [8, 16, -1], [8, 17, -1], [8, 20, -1], [8, 45, -1], [9, 0, 1], [9, 1, 1], [9, 8, 1], [9, 11, 1], [9, 12, 1], [9, 14, 1], [9, 17, 1], [9, 20, 1], [9, 23, 1], [9, 24, 1], [9, 31, 1], [9, 43, 1], [9, 44, 1], [9, 46, 1], [9, 53, 1], [9, 56, 1], [10, 13, 1], [10, 17, 1], [10, 20, 1], [10, 21, 1], [10, 24, 1], [10, 28, 1], [10, 30, 1], [10, 45, 1], [10, 47, 1], [10, 48, 1], [10, 50, 1], [10, 51, 1], [10, 53, 1], [10, 54, 1], [10, 59, 1], [10, 60, 1], [11, 0, 1], [11, 1, 1], [11, 2, 1], [11, 3, 1], [11, 4, 1], [11, 5, 1], [11, 9, 1], [11, 10, 1], [11, 11, 1], [11, 12, 1], [11, 15, 1], [11, 24, 1], [11, 32, 1], [11, 44, 1], [11, 46, 1], [11, 51, 1], [11, 56, 1], [11, 61, 1], [12, 8, 1], [12, 9, 1], [12, 12, 1], [12, 16, 1], [12, 17, 1], [12, 20, 1], [12, 21, 1], [12, 23, 1], [12, 30, 1], [12, 31, 1], [12, 32, 1], [12, 45, 1], [12, 53, 1], [12, 56, 1], [12, 61, 1], [12, 62, 1], [12, 64, 1], [13, 13, 1], [13, 45, 1], [14, 10, 1], [14, 14, 1], [14, 15, 1], [15, 0, -1], [15, 1, -1], [15, 3, -1], [15, 4, -1], [15, 8, 1], [15, 9, -1], [15, 10, -1], [15, 11, -1], [15, 16, -1], [15, 17, -1], [15, 31, 1], [16, 8, 1], [16, 9, 1], [16, 10, -1], [16, 11, -1], [16, 12, -1], [16, 14, -1], [16, 15, -1], [16, 20, -1], [16, 31, -1], [16, 32, -1], [16, 35, -1], [16, 43, -1], [16, 51, -1], [16, 62, -1], [17, 2, -1], [17, 8, 1], [17, 9, 1], [17, 10, -1], [17, 12, -1], [17, 14, -1], [17, 15, -1], [17, 19, -1], [17, 20, -1], [17, 23, -1], [17, 24, -1], [17, 31, -1], [17, 32, -1], [17, 35, -1], [17, 36, -1], [17, 37, -1], [17, 38, -1], [17, 43, -1], [17, 44, -1], [17, 46, -1], [17, 51, -1], [17, 53, -1], [18, 39, -1], [18, 40, -1], [18, 41, -1], [18, 42, -1], [18, 43, -1], [18, 51, -1], [19, 17, -1], [19, 20, -1], [19, 35, -1], [19, 36, -1], [19, 37, -1], [19, 38, -1], [20, 8, 1], [20, 12, 1], [20, 16, 1], [20, 17, 1], [20, 19, 1], [20, 21, 1], [20, 23, 1], [20, 24, 1], [20, 25, 1], [20, 27, 1], [20, 28, 1], [20, 29, 1], [20, 30, 1], [20, 32, 1], [20, 33, 1], [20, 34, 1], [20, 35, 1], [20, 36, 1], [20, 37, 1], [20, 38, 1], [20, 43, 1], [20, 45, 1], [20, 53, 1], [20, 56, 1], [20, 59, 1], [20, 61, 1], [20, 62, 1], [20, 63, 1], [20, 64, 1], [21, 20, -1], [21, 32, -1], [21, 33, -1], [21, 34, -1], [21, 43, -1], [21, 64, -1], [22, 32, -1], [22, 49, -1], [23, 9, -1], [23, 17, -1], [23, 20, -1], [23, 23, -1], [23, 24, -1], [23, 31, -1], [23, 35, -1], [23, 36, -1], [23, 37, -1], [23, 38, -1], [23, 43, -1], [23, 44, -1], [23, 47, -1], [23, 48, -1], [23, 49, -1], [23, 50, -1], [23, 51, -1], [23, 52, -1], [23, 53, -1], [23, 54, -1], [23, 56, -1], [23, 57, -1], [23, 58, -1], [23, 60, -1], [23, 61, -1], [23, 63, -1], [23, 64, -1], [24, 10, -1], [24, 13, -1], [24, 17, -1], [24, 19, -1], [24, 20, -1], [24, 23, -1], [24, 25, -1], [24, 30, -1], [24, 32, -1], [24, 33, -1], [24, 35, -1], [24, 36, -1], [24, 37, -1], [24, 38, -1], [24, 43, -1], [24, 44, -1], [24, 46, -1], [24, 48, -1], [24, 49, -1], [24, 52, -1], [24, 56, -1], [24, 57, -1], [24, 58, -1], [24, 61, -1], [24, 64, -1], [25, 13, -1], [25, 24, -1], [25, 29, -1], [25, 35, -1], [25, 36, -1], [25, 37, -1], [25, 38, -1], [25, 49, -1], [25, 56, -1], [25, 58, -1], [25, 62, -1], [27, 20, -1], [27, 24, -1], [27, 43, -1], [27, 44, -1], [27, 45, -1], [27, 46, -1], [28, 12, -1], [28, 20, -1], [28, 32, -1], [28, 43, -1], [28, 44, -1], [28, 45, -1], [28, 46, -1], [28, 51, -1], [29, 43, -1], [29, 46, -1], [29, 56, -1], [30, 17, 1], [30, 23, 1], [30, 25, 1], [30, 30, 1], [30, 50, 1], [31, 9, 1], [31, 12, 1], [31, 53, 1], [32, 14, 1], [32, 20, 1], [32, 32, 1], [32, 50, 1], [32, 58, 1], [32, 63, 1], [33, 20, 1], [33, 34, 1], [33, 45, 1], [33, 47, 1], [33, 49, 1], [33, 54, 1], [33, 57, 1], [33, 58, 1], [33, 59, 1], [34, 32, 1], [34, 33, 1], [34, 45, 1], [35, 17, 1], [35, 19, 1], [35, 24, 1], [35, 27, 1], [35, 35, 1], [35, 37, 1], [35, 39, 1], [35, 62, 1], [35, 64, 1], [36, 19, 1], [36, 24, 1], [36, 36, 1], [36, 37, 1], [36, 40, 1], [36, 63, 1], [37, 19, 1], [37, 24, 1], [37, 37, 1], [37, 41, 1], [37, 57, 1], [37, 62, 1], [37, 63, 1], [38, 19, 1], [38, 35, 1], [38, 38, 1], [38, 42, 1], [38, 57, 1], [38, 63, 1], [39, 18, 1], [39, 35, 1], [39, 39, 1], [39, 40, 1], [39, 59, 1], [39, 62, 1], [39, 63, 1], [40, 18, 1], [40, 32, 1], [40, 36, 1], [40, 40, 1], [40, 42, 1], [40, 44, 1], [40, 62, 1], [40, 63, 1], [41, 18, 1], [41, 37, 1], [41, 41, 1], [41, 44, 1], [41, 57, 1], [41, 62, 1], [41, 63, 1], [42, 18, 1], [42, 32, 1], [42, 38, 1], [42, 42, 1], [42, 57, 1], [42, 63, 1], [43, 9, 1], [43, 12, 1], [43, 14, 1], [43, 17, 1], [43, 18, 1], [43, 20, 1], [43, 21, 1], [43, 23, 1], [43, 24, 1], [43, 27, 1], [43, 28, 1], [43, 31, 1], [43, 32, 1], [43, 33, 1], [43, 34, 1], [43, 39, 1], [43, 40, 1], [43, 41, 1], [43, 42, 1], [43, 44, 1], [43, 46, 1], [43, 47, 1], [43, 51, 1], [43, 53, 1], [43, 54, 1], [43, 57, 1], [43, 59, 1], [43, 63, 1], [44, 9, 1], [44, 12, 1], [44, 13, 1], [44, 17, 1], [44, 18, 1], [44, 23, 1], [44, 24, 1], [44, 32, 1], [44, 33, 1], [44, 39, 1], [44, 40, 1], [44, 41, 1], [44, 42, 1], [44, 43, 1], [44, 46, 1], [44, 51, 1], [44, 54, 1], [44, 56, 1], [44, 57, 1], [44, 61, 1], [44, 63, 1], [44, 64, 1], [45, 8, 1], [45, 13, 1], [45, 14, 1], [45, 20, 1], [45, 26, 1], [45, 29, 1], [45, 32, 1], [45, 33, 1], [45, 34, 1], [45, 35, 1], [45, 36, 1], [45, 37, 1], [45, 38, 1], [45, 45, 1], [45, 46, 1], [45, 55, 1], [45, 56, 1], [45, 58, 1], [45, 61, 1], [45, 62, 1], [45, 63, 1], [45, 64, 1], [46, 14, 1], [46, 17, 1], [46, 23, 1], [46, 25, 1], [46, 27, 1], [46, 28, 1], [46, 29, 1], [46, 32, 1], [46, 33, 1], [46, 34, 1], [46, 39, 1], [46, 40, 1], [46, 41, 1], [46, 42, 1], [46, 45, 1], [46, 46, 1], [46, 56, 1], [46, 57, 1], [46, 58, 1], [46, 61, 1], [46, 62, 1], [46, 63, 1], [47, 48, 1], [47, 49, 1], [47, 53, 1], [47, 58, 1], [47, 60, 1], [48, 48, 1], [48, 49, 1], [49, 22, 1], [49, 25, 1], [49, 48, 1], [49, 49, 1], [49, 50, 1], [50, 23, -1], [50, 30, -1], [50, 47, -1], [50, 49, -1], [50, 52, -1], [51, 18, 1], [51, 24, 1], [51, 39, 1], [51, 40, 1], [51, 41, 1], [51, 42, 1], [51, 43, 1], [51, 44, 1], [51, 47, 1], [51, 54, 1], [51, 57, 1], [51, 59, 1], [51, 63, 1], [52, 13, 1], [52, 14, 1], [52, 24, 1], [52, 32, 1], [52, 43, 1], [52, 44, 1], [52, 46, 1], [52, 47, 1], [52, 50, 1], [52, 51, 1], [52, 56, 1], [52, 58, 1], [52, 60, 1], [52, 61, 1], [52, 62, 1], [53, 21, 1], [53, 24, 1], [53, 47, 1], [53, 51, 1], [53, 53, 1], [54, 47, 1], [54, 57, 1], [54, 59, 1], [56, 32, 1], [56, 46, 1], [56, 56, 1], [56, 57, 1], [56, 58, 1], [56, 61, 1], [56, 62, 1], [56, 63, 1], [57, 22, 1], [57, 23, 1], [57, 28, 1], [57, 32, 1], [57, 42, 1], [57, 57, 1], [57, 58, 1], [57, 59, 1], [57, 62, 1], [58, 21, -1], [58, 22, -1], [58, 32, -1], [58, 33, -1], [58, 52, -1], [58, 56, -1], [58, 57, -1], [58, 62, -1], [58, 63, -1], [58, 64, -1], [59, 28, 1], [59, 57, 1], [59, 59, 1], [60, 23, 1], [60, 33, 1], [60, 49, 1], [60, 50, 1], [60, 51, 1], [60, 52, 1], [60, 53, 1], [60, 54, 1], [60, 57, 1], [60, 59, 1], [61, 23, 1], [61, 32, 1], [61, 49, 1], [61, 52, 1], [61, 58, 1], [62, 17, -1], [62, 27, -1], [62, 28, -1], [62, 51, -1], [62, 52, -1], [62, 57, -1], [63, 23, -1], [63, 24, -1], [63, 32, -1], [63, 33, -1], [63, 35, -1], [63, 36, -1], [63, 37, -1], [63, 38, -1], [63, 39, -1], [63, 40, -1], [63, 41, -1], [63, 42, -1], [63, 43, -1], [63, 44, -1], [63, 45, -1], [63, 46, -1], [63, 51, -1], [63, 56, -1], [63, 62, -1], [63, 64, -1], [64, 23, 1], [64, 25, 1], [64, 32, 1], [64, 58, 1], [64, 59, 1], [64, 63, 1], [64, 64, 1]], "es": [[0, 8, -1], [0, 9, -1], [0, 10, -1], [0, 15, -1], [0, 31, -1], [1, 8, -1], [1, 9, -1], [1, 10, -1], [1, 15, -1], [1, 31, -1], [2, 8, -1], [2, 9, -1], [2, 10, -1], [2, 15, -1], [2, 31, -1], [3, 8, -1], [3, 9, -1], [3, 10, -1], [3, 15, -1], [3, 31, -1], [4, 8, -1], [4, 9, -1], [4, 10, -1], [4, 15, -1], [4, 31, -1], [5, 8, -1], [5, 9, -1], [5, 10, -1], [5, 15, -1], [5, 31, -1], [6, 7, -1], [6, 24, -1], [6, 30, -1], [6, 48, -1], [6, 49, -1], [7, 6, -1], [7, 8, -1], [7, 10, -1], [7, 20, 1], [7, 23, 1], [7, 24, 1], [7, 30, 1], [7, 50, -1], [7, 53, -1], [8, 56, -1], [8, 20, -1], [8, 21, -1], [8, 40, -1], [8, 46, -1], [8, 38, -1], [9, 0, 1], [9, 1, 1], [9, 10, 1], [9, 32, 1], [9, 42, 1], [9, 19, 1], [9, 46, 1], [9, 31, 1], [9, 43, 1], [9, 13, 1], [9, 49, 1], [9, 23, 1], [9, 45, 1], [9, 53, 1], [9, 50, 1], [9, 24, 1], [10, 40, 1], [10, 20, 1], [10, 32, 1], [10, 19, 1], [10, 28, 1], [10, 36, 1], [10, 57, 1], [10, 9, 1], [10, 56, 1], [10, 30, 1], [10, 61, 1], [10, 18, 1], [10, 35, 1], [10, 17, 1], [10, 42, 1], [10, 53, 1], [11, 0, 1], [11, 1, 1], [11, 2, 1], [11, 3, 1], [11, 4, 1], [11, 5, 1], [11, 35, 1], [11, 43, 1], [11, 45, 1], [11, 13, 1], [11, 20, 1], [11, 30, 1], [11, 24, 1], [11, 63, 1], [11, 44, 1], [11, 40, 1], [11, 17, 1], [11, 32, 1], [12, 63, 1], [12, 50, 1], [12, 32, 1], [12, 34, 1], [12, 58, 1], [12, 56, 1], [12, 59, 1], [12, 51, 1], [12, 62, 1], [12, 24, 1], [12, 25, 1], [12, 64, 1], [12, 44, 1], [12, 23, 1], [12, 12, 1], [12, 27, 1], [12, 17, 1], [13, 24, 1], [13, 64, 1], [14, 62, 1], [14, 39, 1], [14, 32, 1], [15, 0, -1], [15, 1, -1], [15, 3, -1], [15, 4, -1], [15, 37, 1], [15, 13, -1], [15, 46, -1], [15, 51, -1], [15, 62, -1], [15, 9, -1], [15, 24, 1], [16, 37, 1], [16, 8, 1], [16, 27, -1], [16, 61, -1], [16, 63, -1], [16, 64, -1], [16, 54, -1], [16, 14, -1], [16, 25, -1], [16, 45, -1], [16, 36, -1], [16, 51, -1], [16, 23, -1], [16, 57, -1], [17, 2, -1], [17, 15, 1], [17, 14, 1], [17, 56, -1], [17, 32, -1], [17, 23, -1], [17, 12, -1], [17, 33, -1], [17, 43, -1], [17, 24, -1], [17, 42, -1], [17, 44, -1], [17, 61, -1], [17, 21, -1], [17, 31, -1], [17, 47, -1], [17, 58, -1], [17, 39, -1], [17, 50, -1], [17, 52, -1], [17, 35, -1], [17, 64, -1], [18, 44, -1], [18, 51, -1], [18, 34, -1], [18, 37, -1], [18, 32, -1], [18, 41, -1], [19, 58, -1], [19, 17, -1], [19, 54, -1], [19, 56, -1], [19, 50, -1], [19, 44, -1], [20, 21, 1], [20, 44, 1], [20, 53, 1], [20, 24, 1], [20, 58, 1], [20, 9, 1], [20, 43, 1], [20, 25, 1], [20, 40, 1], [20, 37, 1], [20, 36, 1], [20, 31, 1], [20, 27, 1], [20, 35, 1], [20, 62, 1], [20, 29, 1], [20, 54, 1], [20, 52, 1], [20, 14, 1], [20, 10, 1], [20, 33, 1], [20, 22, 1], [20, 12, 1], [20, 38, 1], [20, 64, 1], [20, 60, 1], [20, 45, 1], [20, 49, 1], [20, 18, 1], [21, 58, -1], [21, 23, -1], [21, 46, -1], [21, 36, -1], [21, 63, -1], [21, 56, -1], [22, 46, -1], [22, 32, -1], [23, 25, -1], [23, 61, -1], [23, 59, -1], [23, 63, -1], [23, 42, -1], [23, 51, -1], [23, 53, -1], [23, 19, -1], [23, 43, -1], [23, 56, -1], [23, 24, -1], [23, 48, -1], [23, 32, -1], [23, 13, -1], [23, 27, -1], [23, 16, -1], [23, 30, -1], [23, 39, -1], [23, 34, -1], [23, 26, -1], [23, 35, -1], [23, 57, -1], [23, 62, -1], [23, 36, -1], [23, 20, -1], [23, 28, -1], [23, 60, -1], [24, 47, -1], [24, 39, -1], [24, 63, -1], [24, 40, -1], [24, 20, -1], [24, 11, -1], [24, 32, -1], [24, 30, -1], [24, 51, -1], [24, 59, -1], [24, 35, -1], [24, 56, -1], [24, 28, -1], [24, 8, -1], [24, 14, -1], [24, 23, -1], [24, 31, -1], [24, 58, -1], [24, 41, -1], [24, 33, -1], [24, 46, -1], [24, 53, -1], [24, 25, -1], [24, 61, -1], [24, 37, -1], [25, 9, -1], [25, 37, -1], [25, 24, -1], [25, 16, -1], [25, 42, -1], [25, 62, -1], [25, 63, -1], [25, 15, -1], [25, 57, -1], [25, 40, -1], [25, 18, -1], [27, 46, -1], [27, 52, -1], [27, 37, -1], [27, 33, -1], [27, 49, -1], [27, 57, -1], [28, 54, -1], [28, 42, -1], [28, 28, -1], [28, 50, -1], [28, 14, -1], [28, 23, -1], [28, 22, -1], [28, 62, -1], [29, 20, -1], [29, 21, -1], [29, 56, -1], [30, 36, 1], [30, 43, 1], [30, 12, 1], [30, 58, 1], [30, 20, 1], [31, 33, 1], [31, 21, 1], [31, 49, 1], [32, 57, 1], [32, 45, 1], [32, 23, 1], [32, 58, 1], [32, 44, 1], [32, 9, 1], [33, 24, 1], [33, 9, 1], [33, 46, 1], [33, 44, 1], [33, 60, 1], [33, 59, 1], [33, 48, 1], [33, 42, 1], [33, 32, 1], [34, 39, 1], [34, 41, 1], [34, 38, 1], [35, 37, 1], [35, 19, 1], [35, 24, 1], [35, 23, 1], [35, 63, 1], [35, 32, 1], [35, 14, 1], [35, 47, 1], [35, 11, 1], [36, 63, 1], [36, 49, 1], [36, 62, 1], [36, 9, 1], [36, 32, 1], [36, 53, 1], [37, 47, 1], [37, 17, 1], [37, 31, 1], [37, 35, 1], [37, 62, 1], [37, 16, 1], [37, 57, 1], [38, 57, 1], [38, 51, 1], [38, 42, 1], [38, 8, 1], [38, 20, 1], [38, 17, 1], [39, 63, 1], [39, 61, 1], [39, 29, 1], [39, 57, 1], [39, 51, 1], [39, 17, 1], [39, 25, 1], [40, 36, 1], [40, 45, 1], [40, 62, 1], [40, 32, 1], [40, 56, 1], [40, 59, 1], [40, 52, 1], [40, 35, 1], [41, 64, 1], [41, 18, 1], [41, 54, 1], [41, 15, 1], [41, 17, 1], [41, 10, 1], [41, 12, 1], [42, 43, 1], [42, 37, 1], [42, 63, 1], [42, 19, 1], [42, 23, 1], [42, 38, 1], [43, 58, 1], [43, 59, 1], [43, 40, 1], [43, 64, 1], [43, 35, 1], [43, 24, 1], [43, 43, 1], [43, 28, 1], [43, 47, 1], [43, 11, 1], [43, 52, 1], [43, 37, 1], [43, 38, 1], [43, 56, 1], [43, 57, 1], [43, 62, 1], [43, 9, 1], [43, 13, 1], [43, 32, 1], [43, 63, 1], [43, 14, 1], [43, 51, 1], [43, 33, 1], [43, 29, 1], [43, 44, 1], [43, 48, 1], [43, 49, 1], [43, 12, 1], [44, 52, 1], [44, 32, 1], [44, 63, 1], [44, 43, 1], [44, 47, 1], [44, 35, 1], [44, 40, 1], [44, 38, 1], [44, 12, 1], [44, 50, 1], [44, 17, 1], [44, 33, 1], [44, 8, 1], [44, 23, 1], [44, 36, 1], [44, 10, 1], [44, 58, 1], [44, 18, 1], [44, 24, 1], [44, 31, 1], [44, 41, 1], [44, 57, 1], [45, 49, 1], [45, 57, 1], [45, 45, 1], [45, 43, 1], [45, 41, 1], [45, 64, 1], [45, 58, 1], [45, 56, 1], [45, 35, 1], [45, 8, 1], [45, 63, 1], [45, 39, 1], [45, 53, 1], [45, 59, 1], [45, 28, 1], [45, 46, 1], [45, 20, 1], [45, 48, 1], [45, 32, 1], [45, 24, 1], [45, 44, 1], [45, 47, 1], [46, 44, 1], [46, 24, 1], [46, 47, 1], [46, 28, 1], [46, 61, 1], [46, 33, 1], [46, 32, 1], [46, 40, 1], [46, 19, 1], [46, 36, 1], [46, 46, 1], [46, 23, 1], [46, 45, 1], [46, 62, 1], [46, 59, 1], [46, 34, 1], [46, 57, 1], [46, 17, 1], [46, 51, 1], [46, 39, 1], [46, 13, 1], [46, 12, 1], [47, 51, 1], [47, 20, 1], [47, 19, 1], [47, 10, 1], [47, 53, 1], [48, 45, 1], [48, 62, 1], [49, 14, 1], [49, 46, 1], [49, 53, 1], [49, 23, 1], [49, 35, 1], [50, 20, -1], [50, 45, -1], [50, 51, -1], [50, 43, -1], [50, 17, -1], [51, 30, 1], [51, 12, 1], [51, 63, 1], [51, 49, 1], [51, 8, 1], [51, 61, 1], [51, 14, 1], [51, 56, 1], [51, 59, 1], [51, 62, 1], [51, 64, 1], [51, 43, 1], [51, 57, 1], [52, 59, 1], [52, 49, 1], [52, 64, 1], [52, 32, 1], [52, 43, 1], [52, 50, 1], [52, 48, 1], [52, 55, 1], [52, 33, 1], [52, 58, 1], [52, 63, 1], [52, 38, 1], [52, 36, 1], [52, 20, 1], [52, 53, 1], [53, 33, 1], [53, 43, 1], [53, 56, 1], [53, 21, 1], [53, 48, 1], [54, 54, 1], [54, 8, 1], [54, 46, 1], [56, 24, 1], [56, 57, 1], [56, 41, 1], [56, 32, 1], [56, 33, 1], [56, 54, 1], [56, 23, 1], [56, 51, 1], [57, 57, 1], [57, 47, 1], [57, 61, 1], [57, 44, 1], [57, 63, 1], [57, 32, 1], [57, 34, 1], [57, 30, 1], [57, 59, 1], [58, 44, -1], [58, 63, -1], [58, 17, -1], [58, 64, -1], [58, 20, -1], [58, 41, -1], [58, 27, -1], [58, 42, -1], [58, 18, -1], [58, 32, -1], [59, 34, 1], [59, 58, 1], [59, 46, 1], [60, 31, 1], [60, 57, 1], [60, 56, 1], [60, 45, 1], [60, 22, 1], [60, 24, 1], [60, 32, 1], [60, 12, 1], [60, 20, 1], [60, 52, 1], [61, 46, 1], [61, 61, 1], [61, 38, 1], [61, 49, 1], [61, 17, 1], [62, 49, -1], [62, 37, -1], [62, 51, -1], [62, 20, -1], [62, 38, -1], [62, 13, -1], [63, 29, -1], [63, 43, -1], [63, 32, -1], [63, 9, -1], [63, 38, -1], [63, 23, -1], [63, 17, -1], [63, 16, -1], [63, 45, -1], [63, 14, -1], [63, 60, -1], [63, 42, -1], [63, 41, -1], [63, 10, -1], [63, 20, -1], [63, 62, -1], [63, 39, -1], [63, 11, -1], [63, 15, -1], [63, 53, -1], [64, 12, 1], [64, 23, 1], [64, 62, 1], [64, 17, 1], [64, 18, 1], [64, 37, 1], [64, 57, 1]], "drop": [null, null, null, null, null, null, null, null, 0.0, 0.0, 0.708, 0.63, 0.722, 0.0, 0.03, 0.0, 0.745, 0.625, 0.745, 0.745, 0.745, 0.745, 0.06, 0.745, 0.735, 0.745, 0.0, 0.745, 0.732, 0.027, 0.002, 0.002, 0.745, 0.012, 0.117, 0.175, 0.215, 0.035, 0.66, 0.25, 0.46, 0.312, 0.087, 0.745, 0.037, 0.745, 0.745, 0.465, 0.022, 0.05, 0.745, 0.74, 0.392, 0.665, 0.47, 0.745, 0.0, 0.142, 0.312, 0.623, 0.508, 0.738, 0.045, 0.745, 0.745], "acc": [null, null, null, null, null, null, null, null, 0.995, 0.995, 0.287, 0.365, 0.273, 0.995, 0.965, 0.995, 0.25, 0.37, 0.25, 0.25, 0.25, 0.25, 0.935, 0.25, 0.26, 0.25, 0.995, 0.25, 0.263, 0.968, 0.993, 0.993, 0.25, 0.983, 0.877, 0.82, 0.78, 0.96, 0.335, 0.745, 0.535, 0.682, 0.907, 0.25, 0.958, 0.25, 0.25, 0.53, 0.973, 0.945, 0.25, 0.255, 0.603, 0.33, 0.525, 0.25, 0.995, 0.853, 0.682, 0.372, 0.487, 0.258, 0.95, 0.25, 0.25], "deg": [null, null, null, null, null, null, null, null, 36.2, 45.3, 47.2, 57.9, 68.6, 21.0, 131.4, 25.7, 40.9, 61.3, 36.3, 31.0, 188.2, 35.7, 4.7, 146.3, 113.3, 37.3, 1.9, 34.5, 50.8, 20.1, 28.1, 16.0, 107.7, 46.9, 36.4, 150.2, 107.0, 156.3, 87.7, 112.3, 108.6, 113.8, 96.3, 131.7, 99.0, 169.0, 154.5, 25.4, 17.4, 39.2, 22.4, 56.8, 61.7, 31.2, 25.7, 1.0, 104.8, 118.1, 60.5, 45.0, 32.1, 31.7, 114.2, 426.6, 83.8], "dv": {"flyvis_hub": [0.995, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.422], "flyvis_random": [0.995, 0.408, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25], "CNN matched_hub": [0.975, 0.976, 0.974, 0.968, 0.948, 0.252, 0.25, 0.25], "CNN matched_random": [0.975, 0.974, 0.973, 0.966, 0.96, 0.932, 0.934, 0.91]}, "fr": [0.0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5], "rob": {"bright objects": {"A flyvis+readout": 0.501, "B retina+readout": 0.802, "C CNN (matched)": 0.428, "C' CNN (4x larger)": 0.671}, "clean": {"A flyvis+readout": 1.0, "B retina+readout": 1.0, "C CNN (matched)": 0.56, "C' CNN (4x larger)": 0.752}, "low contrast": {"A flyvis+readout": 0.594, "B retina+readout": 0.74, "C CNN (matched)": 0.43, "C' CNN (4x larger)": 0.604}, "noise 0.05": {"A flyvis+readout": 0.337, "B retina+readout": 0.698, "C CNN (matched)": 0.554, "C' CNN (4x larger)": 0.709}, "noise 0.1": {"A flyvis+readout": 0.265, "B retina+readout": 0.31, "C CNN (matched)": 0.5, "C' CNN (4x larger)": 0.514}, "noise 0.2": {"A flyvis+readout": 0.256, "B retina+readout": 0.25, "C CNN (matched)": 0.324, "C' CNN (4x larger)": 0.28}}, "main": [["A flyvis+readout", 0.996, 5, 5, 2724, 734], ["B retina+readout", 0.992, 1, 1, 324, 0], ["C CNN (matched)", 0.562, 5, 2, 3044, 0], ["C' CNN (4x larger)", 0.744, 5, 3, 14134, 0]]};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=i=>document.getElementById(i);
+let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+const gauss=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.2832*rnd());
+const HOLO=[.56,.94,.91],ROSE=[1,.44,.68],LIL=[.72,.66,1],CUT=[1,.25,.5],EYE=[1,.38,.5];
+const COM=[HOLO,ROSE,LIL];
+
+/* ---------- renderer ---------- */
+const R=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});
+const DPR=Math.min(devicePixelRatio,1.5);R.setPixelRatio(DPR);R.setClearColor(0x050b0c);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(36,1,.05,200);
+const ptMat=(k,max)=>new THREE.ShaderMaterial({uniforms:{t:{value:0},px:{value:1},op:{value:1}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+vertexShader:`attribute float size;attribute float alive;attribute vec3 color;varying vec3 vc;varying float va;uniform float t,px;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vc=color;va=alive;gl_PointSize=min(${max.toFixed(1)},size*px*(${k.toFixed(2)}/-mv.z));gl_Position=projectionMatrix*mv;}`,
+fragmentShader:`varying vec3 vc;varying float va;uniform float op;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;float g=smoothstep(.5,0.,r);g=g*g+smoothstep(.2,.05,r)*.5;gl_FragColor=vec4(vc*g*va*op,1.);}`});
+function cloud(n){const g=new THREE.BufferGeometry();const a={position:new Float32Array(n*3),color:new Float32Array(n*3),size:new Float32Array(n),alive:new Float32Array(n).fill(1)};
+  for(const k in a)g.setAttribute(k,new THREE.BufferAttribute(a[k],k==='position'||k==='color'?3:1));return [g,a]}
+function lineSet(n,op){const g=new THREE.BufferGeometry(),p=new Float32Array(n*6),c=new Float32Array(n*6);g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  const m=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false});return [new THREE.LineSegments(g,m),p,c,g]}
+
+/* ---------- the fly (head at +x) ---------- */
+const fly=new THREE.Group();scene.add(fly);
+const flyPts=[],flyCol=[],flyIdx={eyeR:[],eyeL:[]},flyLines=[];
+const add=(x,y,z,b=1)=>{flyPts.push(x,y,z);flyCol.push(b)};
+const seg=(a,b)=>flyLines.push(...a,...b);
+function ellipsoid(c,r,n,keep=()=>true){for(let i=0;i<n;i++){let x=gauss(),y=gauss(),z=gauss();const l=Math.hypot(x,y,z);x/=l;y/=l;z/=l;if(!keep(x,y,z))continue;add(c[0]+x*r[0],c[1]+y*r[1],c[2]+z*r[2],.55+.45*rnd())}
+  for(let k=1;k<8;k++){const ph=-Math.PI/2+k*Math.PI/8,cy=Math.sin(ph),cr=Math.cos(ph);let prev=null;for(let j=0;j<=48;j++){const a=j/48*6.2832,x=Math.cos(a)*cr,z=Math.sin(a)*cr,P=[c[0]+x*r[0],c[1]+cy*r[1],c[2]+z*r[2]];if(prev&&keep(x,cy,z))seg(prev,P);prev=P}}}
+const HEAD=[3.2,.75,0],HR=[.85,1.1,1.25],THX=[.85,.55,0],ABD=[-2.55,.05,0];
+ellipsoid(HEAD,HR,1600,(x,y,z)=>Math.abs(z)<.55);ellipsoid([2.35,.75,0],[.45,.55,.55],400);
+ellipsoid(THX,[1.75,1.45,1.3],3600);
+// abdomen: segmented, tapering
+for(let i=0;i<5200;i++){const u=rnd(),x=ABD[0]+2.45-u*4.9,taper=Math.sin(Math.min(1,(u*.92+.08))*Math.PI)**.6,a=rnd()*6.2832,band=.92+.08*Math.cos(u*6*6.2832);
+  add(x,ABD[1]+Math.cos(a)*1.3*taper*band-u*.35,Math.sin(a)*1.42*taper*band,(.5+.5*rnd())*(Math.cos(u*6*6.2832)>.6?1:.6))}
+for(let k=1;k<7;k++){const u=k/6.4,x=ABD[0]+2.45-u*4.9,taper=Math.sin(Math.min(1,(u*.92+.08))*Math.PI)**.6;let prev=null;for(let j=0;j<=48;j++){const a=j/48*6.2832,P=[x,ABD[1]+Math.cos(a)*1.3*taper-u*.35,Math.sin(a)*1.42*taper];if(prev)seg(prev,P);prev=P}}
+// compound eyes: 721 facets each, Fibonacci over a bulging cap
+const eyeC=[[HEAD[0]+.12,HEAD[1]+.1,.78],[HEAD[0]+.12,HEAD[1]+.1,-.78]],ER=[.82,1.05,.62];
+const facetUV=[];
+for(let e=0;e<2;e++){for(let i=0;i<721;i++){const t=(i+.5)/721,ph=Math.acos(1-t*1.15),th=i*2.39996,sx=Math.sin(ph)*Math.cos(th),sy=Math.sin(ph)*Math.sin(th),sz=Math.cos(ph);
+  const sg=e?-1:1;if(!e)facetUV.push([sx,sy]);flyIdx[e?'eyeL':'eyeR'].push(flyPts.length/3);add(eyeC[e][0]+sx*ER[0],eyeC[e][1]+sy*ER[1],eyeC[e][2]+sg*sz*ER[2],1)}}
+// legs: three pairs, coxa-femur-tibia-tarsus
+for(const [lx,spread] of [[1.75,.55],[.85,0],[-.1,-.55]])for(const sg of [1,-1]){
+  const J=[[lx,-.55,sg*.5],[lx+spread*.3,-.9,sg*1.2],[lx+spread*1.1,-.2,sg*2.05],[lx+spread*1.8,-1.9,sg*2.55],[lx+spread*2.2,-2.55,sg*2.75]];
+  for(let j=0;j<J.length-1;j++){seg(J[j],J[j+1]);for(let k=0;k<26;k++){const f=k/26;add(J[j][0]+(J[j+1][0]-J[j][0])*f,J[j][1]+(J[j+1][1]-J[j][1])*f,J[j][2]+(J[j+1][2]-J[j][2])*f,.8)}}}
+// antennae and arista
+for(const sg of [1,-1]){const A=[[HEAD[0]+.95,HEAD[1]+.55,sg*.25],[HEAD[0]+1.45,HEAD[1]+.75,sg*.4],[HEAD[0]+1.75,HEAD[1]+.35,sg*.48],[HEAD[0]+2.4,HEAD[1]+1.1,sg*.7]];
+  for(let j=0;j<3;j++){seg(A[j],A[j+1]);for(let k=0;k<14;k++){const f=k/14;add(A[j][0]+(A[j+1][0]-A[j][0])*f,A[j][1]+(A[j+1][1]-A[j][1])*f,A[j][2]+(A[j+1][2]-A[j][2])*f,1)}}}
+// proboscis
+seg([HEAD[0]+.5,HEAD[1]-1.05,0],[HEAD[0]+.9,HEAD[1]-1.75,0]);
+const [fg,fa]=cloud(flyPts.length/3);fa.position.set(flyPts);
+for(let i=0;i<flyCol.length;i++){const p=i*3,h=.5+.5*Math.sin(flyPts[p]*.55+flyPts[p+1]*.8+flyPts[p+2]*.3),c=[HOLO[0]+(LIL[0]-HOLO[0])*h*.6,HOLO[1]+(LIL[1]-HOLO[1])*h*.6,HOLO[2]+(LIL[2]-HOLO[2])*h*.6];
+  fa.color.set(c.map(x=>x*flyCol[i]),p);fa.size[i]=.9}
+
+const flyM=ptMat(30,5);fly.add(new THREE.Points(fg,flyM));
+const EI=flyIdx.eyeR.concat(flyIdx.eyeL),[xg,xa]=cloud(EI.length);EI.forEach((i,j)=>{xa.position.set(fa.position.slice(i*3,i*3+3),j*3);xa.color.set(EYE,j*3);xa.size[j]=1.35;fa.alive[i]=0});
+const eyeM=ptMat(30,9);fly.add(new THREE.Points(xg,eyeM));
+const [flyL,flp,flc]=lineSet(flyLines.length/6,.16);flp.set(flyLines);for(let i=0;i<flc.length;i+=3)flc.set(HOLO,i);fly.add(flyL);
+// wings: veined membranes, one plane each
+const wings=[];
+for(const sg of [1,-1]){const w=new THREE.Group();w.position.set(.75,1.75,sg*.5);
+  const sh=new THREE.Shape();sh.moveTo(0,0);sh.bezierCurveTo(-1.2,.95,-4.4,1.25,-5.4,.35);sh.bezierCurveTo(-5.7,-.15,-4.2,-.7,-2.4,-.62);sh.bezierCurveTo(-1.2,-.55,-.3,-.25,0,0);
+  const mem=new THREE.Mesh(new THREE.ShapeGeometry(sh,24),new THREE.MeshBasicMaterial({color:0x8ff0e8,transparent:true,opacity:.09,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));w.add(mem);
+  const pts=sh.getPoints(60).map(p=>new THREE.Vector3(p.x,p.y,0));w.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x8ff0e8,transparent:true,opacity:.45,blending:THREE.AdditiveBlending})));
+  for(const [ex,ey] of [[-5.3,.3],[-4.9,-.1],[-4.2,-.55],[-3,-.62],[-4.6,.75]]){const q=[];for(let k=0;k<=12;k++){const f=k/12;q.push(new THREE.Vector3(ex*f,ey*f+Math.sin(f*3.14)*.12,0))}w.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(q),new THREE.LineBasicMaterial({color:0xb7a8ff,transparent:true,opacity:.3,blending:THREE.AdditiveBlending})))}
+  mem.rotation.x=sg*Math.PI/2;w.children.slice(1).forEach(c=>c.rotation.x=sg*Math.PI/2);w.rotation.set(0,sg*.3,.16);w.userData.sg=sg;fly.add(w);wings.push(w)}
+// floor: projector rings and shadow
+{const g=new THREE.PolarGridHelper(7,24,7,96,0x1f5e5a,0x123a38);g.position.y=-2.6;g.material.transparent=true;g.material.opacity=.22;scene.add(g);}
+
+/* ---------- nose: mushroom-body circuit inside the head ---------- */
+const NP=139,NK=1870,NE=9928;
+const top=[432,405,343,273,272,256,236,223,204,172];
+let pd=top.slice();{let r=[];for(let i=10;i<NP;i++)r.push(Math.exp(gauss()*.75));r.sort((a,b)=>b-a);const left=NE-top.reduce((a,b)=>a+b),sum=r.reduce((a,b)=>a+b);pd=pd.concat(r.map(x=>Math.max(4,Math.min(170,Math.round(x/sum*left)))))}
+let diff=NE-pd.reduce((a,b)=>a+b);for(let i=NP-1;diff!==0;i=i>10?i-1:NP-1){const d=Math.sign(diff);if(pd[i]+d>=2&&pd[i]+d<=170){pd[i]+=d;diff-=d}}
+let kd=[];for(let i=0;i<NK;i++)kd.push(Math.max(1,Math.min(16,Math.round(5.31+gauss()*1.72))));
+diff=NE-kd.reduce((a,b)=>a+b);while(diff!==0){const i=Math.floor(rnd()*NK),d=Math.sign(diff);if(kd[i]+d>=1&&kd[i]+d<=16){kd[i]+=d;diff-=d}}
+const comm=new Array(NP);{const h2=[0,1,2,3,4,5,7,9];let c2=h2.slice(),rest=[];for(let i=0;i<NP;i++)if(!h2.includes(i))rest.push(i);for(let i=rest.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
+while(c2.length<37)c2.push(rest.pop());c2.forEach(i=>comm[i]=1);rest.forEach((i,k)=>comm[i]=k<27?2:0)}
+const kHome=[];for(let i=0;i<NK;i++){const r=rnd();kHome.push(r<.45?0:r<.8?1:2)}
+function build(mode){const E=new Int32Array(NE*2);let e=0;
+  if(mode==='random'){for(let k=0;k<NK;k++){const seen=new Set();while(seen.size<kd[k])seen.add(Math.floor(rnd()*NP));for(const p of seen){E[e++]=p;E[e++]=k}}return E}
+  const pools=[[],[],[]],all=[],rem=pd.slice();for(let p=0;p<NP;p++)for(let j=0;j<pd[p];j++){pools[comm[p]].push(p);all.push(p)}
+  const take=a=>{while(a.length){const i=Math.floor(rnd()*a.length),v=a[i];a[i]=a[a.length-1];a.pop();if(rem[v]>0){rem[v]--;return v}}return -1};
+  for(let k=0;k<NK;k++)for(let j=0;j<kd[k];j++){let p=-1;if(mode==='real'&&rnd()<.6)p=take(pools[kHome[k]]);if(p<0)p=take(all);E[e++]=p;E[e++]=k}return E}
+const W={real:build('real'),shuffled:build('shuffled'),random:build('random')};
+const degs=E=>{const p=new Float32Array(NP),k=new Float32Array(NK);for(let i=0;i<E.length;i+=2){p[E[i]]++;k[E[i+1]]++}return{p,k}};
+const nose=new THREE.Group();nose.position.set(HEAD[0]-.3,HEAD[1]+.3,-.2);nose.scale.setScalar(.16);fly.add(nose);
+const N=NP+NK,[ng,na]=cloud(N),pos=na.position;
+{const order=[...Array(NP).keys()].sort((a,b)=>comm[a]-comm[b]||a-b),ang=new Float32Array(NP);order.forEach((p,i)=>{ang[p]=i/NP*6.2832;pos.set([Math.cos(ang[p])*4.2,2.6,Math.sin(ang[p])*4.2],p*3)});
+ const mid=[0,1,2].map(c=>{let x=0,y=0;for(let p=0;p<NP;p++)if(comm[p]===c){x+=Math.cos(ang[p]);y+=Math.sin(ang[p])}return Math.atan2(y,x)});
+ for(let k=0;k<NK;k++){const a=mid[kHome[k]]+gauss()*.75,u=rnd()**.6,r=2.9*Math.sqrt(1-u*u)+.15;pos.set([Math.cos(a)*r*(.85+rnd()*.3),-.4-u*2.6+gauss()*.08,Math.sin(a)*r*(.85+rnd()*.3)],(NP+k)*3)}}
+const noseM=ptMat(5.5,16);nose.add(new THREE.Points(ng,noseM));
+const [noseL,lp,lc,lg]=lineSet(NE,1);nose.add(noseL);
+const S={sec:'hero',wiring:'real',pop:'pn',mode:'hub',frac:3,sparse:false,comm:false,lesion:false};
+const permP=[...Array(NP).keys()].sort(()=>rnd()-.5),permK=[...Array(NK).keys()].sort(()=>rnd()-.5);
+const lit=new Uint8Array(NK);let spK=94;const pickLit=()=>{lit.fill(0);for(let i=0;i<spK;i++)lit[Math.floor(rnd()*NK)]=1};
+function refreshNose(){const E=W[S.wiring],dg=degs(E),dP=new Uint8Array(NP),dK=new Uint8Array(NK);
+  if(S.lesion){const f=D.fr[S.frac];if(S.pop==='pn'){const o=S.mode==='hub'?[...Array(NP).keys()].sort((a,b)=>dg.p[b]-dg.p[a]):permP;for(let i=0;i<Math.round(f*NP);i++)dP[o[i]]=1}
+    else{const o=S.mode==='hub'?[...Array(NK).keys()].sort((a,b)=>dg.k[b]-dg.k[a]):permK;for(let i=0;i<Math.round(f*NK);i++)dK[o[i]]=1}}
+  for(let p=0;p<NP;p++){const h=Math.min(1,dg.p[p]/300);na.color.set(dP[p]?CUT:S.comm?COM[comm[p]]:HOLO.map((x,j)=>x+(ROSE[j]-x)*h),p*3);na.size[p]=1.6+Math.sqrt(dg.p[p])*.33}
+  for(let k=0;k<NK;k++){const on=S.sparse?lit[k]:1;na.color.set(dK[k]?CUT.map(x=>x*.4):on?(S.comm?COM[kHome[k]].map(x=>x*.7):HOLO):[.1,.2,.22],(NP+k)*3);na.size[NP+k]=on&&S.sparse?1.8:1}
+  for(let i=0,e=0;i<E.length;i+=2,e++){const p=E[i],k=E[i+1],dead=dP[p]||dK[k],on=S.sparse?lit[k]:1;
+    lp.set([pos[p*3],pos[p*3+1],pos[p*3+2],pos[(NP+k)*3],pos[(NP+k)*3+1],pos[(NP+k)*3+2]],e*6);
+    const hub=dg.p[p]>200&&!S.comm&&!S.lesion,c=dead?CUT:S.comm?COM[comm[p]]:hub?ROSE:HOLO,a=dead?.06:S.comm?.07:S.sparse?(on?.4:.012):.04*(hub?2.2:1);
+    lc.set([c[0]*a,c[1]*a,c[2]*a,c[0]*a*.4,c[1]*a*.4,c[2]*a*.4],e*6)}
+  for(const k of ['color','size'])ng.attributes[k].needsUpdate=true;lg.attributes.position.needsUpdate=lg.attributes.color.needsUpdate=true}
+
+/* ---------- eye: optic-lobe type graph behind the right eye ---------- */
+const NT=V.names.length,layerOf=n=>/^R\d/.test(n)?0:/^(L\d|Lawf|Am|C2|C3)/.test(n)?1:/^(Mi|CT1|T1$|T2|T3)/.test(n)?2:/^T[45]/.test(n)?4:3;
+const LY=[[3.1,1.3],[1.7,2.3],[.3,3.1],[-1.1,3.7],[-2.6,2.2]];
+const optic=new THREE.Group();optic.position.set(HEAD[0]+.2,HEAD[1]+.15,.75);optic.rotation.x=Math.PI/2;optic.scale.setScalar(.15);fly.add(optic);
+const [og,oa]=cloud(NT),epos=oa.position;{const c=[0,0,0,0,0],t=[0,0,0,0,0];V.names.forEach(n=>t[layerOf(n)]++);V.names.forEach((n,i)=>{const l=layerOf(n),a=(c[l]++)/t[l]*6.2832+l*.4;epos.set([Math.cos(a)*LY[l][1],LY[l][0],Math.sin(a)*LY[l][1]],i*3)})}
+const opticM=ptMat(5,18);const opts=new THREE.Points(og,opticM);optic.add(opts);
+const [opticL,elp,elc,elg]=lineSet(605,1);optic.add(opticL);
+const E2={wire:'er',sel:V.names.indexOf('TmY15'),sig:1};
+function refreshEye(){const sil=S.sec==='silence',ed=V[E2.wire],sel=sil?E2.sel:-1,sg=E2.sig,dead=sg<.2&&S.sec==='brittle';
+  for(let i=0;i<NT;i++){const d=V.drop[i];let c=d===null?LIL:sil?HOLO.map((x,j)=>x+(ROSE[j]-x)*Math.min(1,d/.745)):HOLO;if(dead&&d!==null)c=CUT;
+    oa.color.set(c,i*3);oa.size[i]=(2.4+Math.sqrt(V.deg[i]||30)*.3)*(i===sel?1.9:1);oa.alive[i]=(sel>=0&&i!==sel?.85:1)*(.3+.7*sg)}
+  let e=0;for(const [a,b,sn] of ed){if(a===b)continue;const on=sel<0||a===sel||b===sel,al=(sel<0?.3:on?1:.09)*(.15+.85*sg),c=dead?CUT:sn>0?HOLO:LIL;
+    elp.set([epos[a*3],epos[a*3+1],epos[a*3+2],epos[b*3],epos[b*3+1],epos[b*3+2]],e*6);elc.set([c[0]*al,c[1]*al,c[2]*al,c[0]*al*.35,c[1]*al*.35,c[2]*al*.35],e*6);e++}
+  elg.setDrawRange(0,e*2);for(const k of ['color','size','alive'])og.attributes[k].needsUpdate=true;elg.attributes.position.needsUpdate=elg.attributes.color.needsUpdate=true;
+  if(sel>=0){$('ct-acc').textContent=V.acc[sel].toFixed(3);$('ct-acc').className='n'+(V.acc[sel]<.3?' r':'');$('ct-deg').textContent=V.deg[sel].toFixed(1);
+    const ins=new Set(),outs=new Set();for(const [a,b] of ed){if(a===b)continue;if(b===sel)ins.add(a);if(a===sel)outs.add(b)}$('ct-io').textContent=ins.size+' / '+outs.size}}
+
+/* ---------- stimulus on the eye ---------- */
+let stim='Loom';
+function stimAt(x,y,T){const lv=.06/(1.02-T);let rad=0,cx=0,dim=1;
+  if(stim==='Loom')rad=Math.min(26,lv*8);else if(stim==='Recede')rad=Math.min(26,.06/(1.02-(1-T))*8);else if(stim==='Translate'){rad=6;cx=-24+T*48}else dim=1-Math.min(1,(Math.PI*Math.min(26,lv*8)**2)/(721*2.6))*.92;
+  return stim!=='Dim'&&Math.hypot(x-cx,y)<rad?.06:dim}
+const HX=[];for(let q=-15;q<=15;q++)for(let r=Math.max(-15,-q-15);r<=Math.min(15,-q+15);r++)HX.push([1.5*q,Math.sqrt(3)*(r+q/2)]);
+const hc=$('hex'),hx=hc.getContext('2d');
+function drawHex(T){const Wd=hc.width,c=Wd/2,sc=Wd/50;hx.clearRect(0,0,Wd,Wd);
+  for(const [x,y] of HX){const v=stimAt(x,y,T);hx.fillStyle=v>.5?`rgba(143,240,232,${.25+.6*v})`:'rgba(255,111,174,.9)';hx.beginPath();hx.arc(c+x*sc,c+y*sc,sc*.62,0,6.2832);hx.fill()}}
+function eyeStim(T,on){const base=xa.color;for(let j=0;j<721;j++){const i=j,[u,v]=facetUV[j],b=on?stimAt(u*26,v*26,T):1;
+  base.set(on?(b>.5?[HOLO[0]*b,HOLO[1]*b,HOLO[2]*b]:EYE):EYE,i*3)}xg.attributes.color.needsUpdate=true}
+
+/* ---------- camera shots ---------- */
+const SHOT={hero:[[-.2,-.3,0],13.5,.5],nose:[[0,0,0],3.3,.42],eye:[[0,0,0],3.1,.18],limits:[[0,0,0],17,.55]};
+const tv=new THREE.Vector3();
+function shotFor(id){if(['rewire','lesion','sparse','drift','structure'].includes(id)){nose.getWorldPosition(tv);tv.y-=.06;return [tv.toArray(),3.4,.42]}
+  if(id==='vision'){optic.getWorldPosition(tv);tv.z+=.25;return [tv.toArray(),5.6,.25]}if(['silence','brittle'].includes(id)){optic.getWorldPosition(tv);return [tv.toArray(),3.2,.22]}return SHOT[id]||SHOT.hero}
+let cur={t:[-.2,-.2,0],d:13.5,p:.55},goal={t:[-.2,-.2,0],d:13.5,p:.55},yaw=.75,yawGoal=null,vY=RM?0:.0012,drag=null,pitchOff=0;
+const cv=$('gl');let down=null;
+cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,yaw,pitchOff];down=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;yaw=drag[2]-(e.clientX-drag[0])*.006;pitchOff=Math.max(-.5,Math.min(.8,drag[3]+(e.clientY-drag[1])*.004));yawGoal=null});
+cv.addEventListener('pointerup',()=>drag=null);
+let wide=true;
+function resize(){const w=innerWidth,h=innerHeight;wide=w>860;R.setSize(w,h,false);cam.aspect=w/h;
+  if(wide)cam.setViewOffset(w,h,-w*.2,0,w,h);else cam.setViewOffset(w,h,0,h*.22,w,h);cam.updateProjectionMatrix();
+  for(const m of [flyM,noseM,opticM,eyeM])m.uniforms.px.value=DPR*h/900}
+addEventListener('resize',resize);resize();
+
+/* ---------- section state ---------- */
+const lerp=(a,b,k)=>a+(b-a)*k;
+let opN=0,opE=0,opF=1,lastFlip=0,run=true,t0=performance.now();
+document.addEventListener('visibilitychange',()=>{run=!document.hidden;if(run)requestAnimationFrame(loop)});
+const tag=$('tag'),tw=new THREE.Vector3();
+function loop(now){if(!run)return;const t=(now-t0)/1000;
+  const sec=S.sec,inNose=['rewire','lesion','sparse','drift','structure'].includes(sec),inEye=['vision','silence','brittle'].includes(sec);
+  const k=RM?1:.045;cur.d=lerp(cur.d,goal.d,k);cur.p=lerp(cur.p,goal.p,k);cur.t=cur.t.map((v,i)=>lerp(v,goal.t[i],k));
+  if(!drag){yaw+=vY;if(yawGoal!==null){yaw=lerp(yaw,yawGoal,k)}}
+  const p=Math.max(-.3,Math.min(1.3,cur.p+pitchOff));const dd=cur.d*(wide?1:1.65);cam.position.set(cur.t[0]+Math.cos(p)*Math.sin(yaw)*dd,cur.t[1]+Math.sin(p)*dd,cur.t[2]+Math.cos(p)*Math.cos(yaw)*dd);cam.lookAt(cur.t[0],cur.t[1],cur.t[2]);
+  opF=lerp(opF,inNose||inEye?.14:1,k);opN=lerp(opN,inNose?1:sec==='hero'?.25:inEye?0:.12,k);opE=lerp(opE,sec==='vision'?.45:inEye?1:.18,k);
+  flyM.uniforms.op.value=opF;eyeM.uniforms.op.value=sec==='vision'?1:inEye?.18:Math.max(opF,.3);flyL.material.opacity=.16*opF;noseM.uniforms.op.value=opN;noseL.material.opacity=opN;nose.visible=opN>.03&&!inEye;opticM.uniforms.op.value=opE;opticL.material.opacity=opE;
+  for(const w of wings)w.rotation.x=w.userData.sg*(.22+(RM?0:Math.sin(t*2.2)*.04));
+  if(S.sparse&&!RM&&now-lastFlip>650){lastFlip=now;pickLit();refreshNose()}
+  if(sec==='vision'){const T=RM?.85:(t%3)/3;drawHex(T);eyeStim(T,true)}
+  if(sec==='silence'&&E2.sel>=0){tw.fromArray(epos,E2.sel*3);optic.localToWorld(tw);tw.project(cam);tag.style.display='block';tag.style.left=((tw.x+1)/2*innerWidth)+'px';tag.style.top=((1-tw.y)/2*innerHeight)+'px';tag.textContent=V.names[E2.sel]}else tag.style.display='none';
+  R.render(scene,cam);requestAnimationFrame(loop)}
+
+/* ---------- UI helpers ---------- */
+function bars(el,rows,lo,hi){el.innerHTML=rows.map(([n,v,c])=>`<div class="bar"><span>${n}</span><s><i class="${c||''}" style="width:${Math.max(1,(v-lo)/(hi-lo)*100)}%"></i></s><em>${v.toFixed(3)}</em></div>`).join('')}
+const press=(ids,on)=>ids.forEach(([id,v])=>$(id).setAttribute('aria-pressed',v===on));
+/* nose: wiring */
+const means={real:.801,shuffled:.803,random:.789};
+function setW(w){S.wiring=w;press([['w-real','real'],['w-shuffled','shuffled'],['w-random','random']],w);refreshNose();
+  bars($('wbars'),[['Real',means.real,w==='real'?'':'l'],['Shuffled',means.shuffled,w==='shuffled'?'':'l'],['Random',means.random,w==='random'?'':'l']],.77,.81)}
+['real','shuffled','random'].forEach(x=>$('w-'+x).addEventListener('click',()=>setW(x)));
+/* nose: lesion */
+const rob={pn_hub:{real:.566,mlp:.577},pn_random:{real:.652,mlp:.675},kc_hub:{real:.683,mlp:.558},kc_random:{real:.742,mlp:.616}};
+function lesionUI(){const key=S.pop+'_'+S.mode,i=S.frac,d=D.damage[key];$('fracv').textContent=Math.round(D.fr[i]*100)+'%';
+  bars($('lbars'),[['Real wiring',d.real[i]],['Random wiring',d.random[i],'l'],['MLP',d.mlp[i],'r']],.2,.86);
+  $('lx-e2').textContent=Math.round(D.edges[key].real[i]*100)+'%';const dd=rob[key].real-rob[key].mlp;$('lx-d').textContent=(dd>0?'+':'')+dd.toFixed(3);$('lx-d').className='n'+(dd<0?' r':'');
+  if(S.sec==='lesion')refreshNose()}
+['pn','kc'].forEach(x=>$('p-'+x).addEventListener('click',()=>{S.pop=x;press([['p-pn','pn'],['p-kc','kc']],x);lesionUI()}));
+['hub','random'].forEach(x=>$('m-'+x).addEventListener('click',()=>{S.mode=x;press([['m-hub','hub'],['m-random','random']],x);lesionUI()}));
+$('frac').addEventListener('input',e=>{S.frac=+e.target.value;lesionUI()});
+/* nose: sparsity */
+const AP=[[2,.820,.565,37],[5,.801,.618,94],[10,.774,.669,187],[20,.736,.725,374],[50,.677,.786,851],[100,.667,.789,925]];
+$('sp').innerHTML=AP.map(a=>`<button data-p="${a[0]}" aria-pressed="${a[0]===5}">${a[0]}%</button>`).join('');
+$('sp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=AP.find(x=>x[0]==b.dataset.p);[...$('sp').children].forEach(c=>c.setAttribute('aria-pressed',c===b));
+  spK=a[3];$('sp-acc').textContent=a[1].toFixed(3);$('sp-ov').textContent=a[2].toFixed(3);$('sp-n').textContent=a[3];pickLit();refreshNose()});
+/* nose: drift chart */
+let step=10,timer=null;
+function chart(){const sv=$('chart'),w=sv.clientWidth||400,h=190,pl=34,pr=10,pt=14,pb=24,lo=.6,hi=1,x=i=>pl+i*(w-pl-pr)/9,y=v=>pt+(hi-v)/(hi-lo)*(h-pt-pb);
+  const path=a=>a.slice(0,step).map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)).join('');
+  let g=[.6,.7,.8,.9,1].map(v=>`<line x1="${pl}" x2="${w-pr}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(230,241,238,.1)"/><text x="0" y="${y(v)+4}">${v.toFixed(1)}</text>`).join('');
+  g+=[...Array(10).keys()].map(i=>`<text x="${x(i)-4}" y="${h-4}">${i+1}</text>`).join('');
+  g+=`<path d="${path(D.curve.mlp)}" fill="none" stroke="#ff6fae" stroke-width="2"/><path d="${path(D.curve.real)}" fill="none" stroke="#8ff0e8" stroke-width="2"/>`;
+  g+=`<text x="${x(0)+6}" y="${y(D.curve.mlp[0])-8}" style="fill:#ff6fae">MLP</text><text x="${x(0)+8}" y="${y(D.curve.real[0])+18}" style="fill:#8ff0e8">fly</text>`;sv.innerHTML=g}
+const ro=new ResizeObserver(chart);ro.observe($('chart'));
+$('play').addEventListener('click',()=>{clearInterval(timer);step=1;chart();timer=setInterval(()=>{step++;chart();pickLit();refreshNose();if(step>=10)clearInterval(timer)},RM?60:700)});
+/* eye: stimulus + main results */
+$('stim').innerHTML=['Loom','Recede','Translate','Dim'].map(n=>`<button aria-pressed="${n==='Loom'}">${n}</button>`).join('');
+$('stim').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stim=b.textContent;[...$('stim').children].forEach(c=>c.setAttribute('aria-pressed',c===b));if(RM)drawHex(.85)});
+const MN={'A flyvis+readout':'Fly eye','B retina+readout':'Raw retina','C CNN (matched)':'CNN, matched',"C' CNN (4x larger)":'CNN, 4× larger'};
+const cls=m=>m[0]==='A'?'':m[0]==='B'?'l':'r';
+bars($('vmain'),V.main.map(r=>[MN[r[0]],r[1],cls(r[0])]),.2,1);
+/* eye: silencing */
+const order=V.names.map((n,i)=>i).filter(i=>V.drop[i]!==null).sort((a,b)=>V.drop[b]-V.drop[a]||V.deg[b]-V.deg[a]);
+$('ct').innerHTML=order.map(i=>`<option value="${i}">${V.names[i]}, accuracy ${V.acc[i].toFixed(3)}</option>`).join('');$('ct').value=E2.sel;
+$('ct').addEventListener('change',e=>{E2.sel=+e.target.value;refreshEye()});
+[['e-real','er'],['e-shuf','es']].forEach(([id,w])=>$(id).addEventListener('click',()=>{E2.wire=w;press([['e-real','er'],['e-shuf','es']],w);refreshEye()}));
+const rc=new THREE.Raycaster();rc.params.Points.threshold=.4;
+cv.addEventListener('click',e=>{if(S.sec!=='silence'||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+  const r=cv.getBoundingClientRect();rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height)*2+1},cam);
+  const h=rc.intersectObject(opts).filter(x=>V.drop[x.index]!==null)[0];if(h){E2.sel=h.index;$('ct').value=h.index;refreshEye()}});
+/* eye: damage + robustness */
+let vm='hub',vf=1;
+function vUI(){$('vfracv').textContent=Math.round(V.fr[vf]*100)+'%';const a=V.dv['flyvis_'+vm][vf],b=V.dv['CNN matched_'+vm][vf];
+  bars($('vbars'),[['Fly eye',a],['CNN, matched',b,'r']],.2,1);E2.sig=Math.max(0,(a-.25)/.75);if(S.sec==='brittle')refreshEye()}
+['hub','random'].forEach(x=>$('vm-'+x).addEventListener('click',()=>{vm=x;press([['vm-hub','hub'],['vm-random','random']],x);vUI()}));
+$('vfrac').addEventListener('input',e=>{vf=+e.target.value;vUI()});
+const RC=['clean','noise 0.05','noise 0.1','noise 0.2','low contrast','bright objects'];
+$('rc').innerHTML=RC.map((c,i)=>`<button aria-pressed="${i===1}">${c[0].toUpperCase()+c.slice(1)}</button>`).join('');
+const rUI=c=>bars($('rbars'),Object.keys(MN).map(m=>[MN[m],V.rob[c][m],cls(m)]),.2,1);
+$('rc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...$('rc').children].forEach(x=>x.setAttribute('aria-pressed',x===b));rUI(RC[[...$('rc').children].indexOf(b)])});
+
+/* ---------- scroll drives the hologram ---------- */
+const links=[...document.querySelectorAll('nav a')];
+function enter(id){if(S.sec===id)return;const was=S.sec;S.sec=id;links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+id));
+  S.lesion=id==='lesion';S.sparse=id==='sparse'||id==='drift';S.comm=id==='structure';
+  if(id!=='rewire')S.wiring='real';else S.wiring=document.querySelector('#rewire [aria-pressed=true]').id.slice(2);
+  if(S.sparse)pickLit();if(id!=='brittle')E2.sig=1;else vUI();
+  if(was==='vision')eyeStim(0,false);
+  const sh=shotFor(id);goal={t:sh[0],d:sh[1],p:sh[2]};
+  const inEye=['vision','silence','brittle'].includes(id),inNose=['rewire','lesion','sparse','drift','structure'].includes(id);
+  yawGoal=id==='vision'?.45:inEye?.08:inNose?.75:null;vY=RM?0:inEye||inNose?.0004:.0012;
+  refreshNose();refreshEye()}
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)enter(e.target.id)},{rootMargin:'-45% 0px -45% 0px'});
+document.querySelectorAll('section').forEach(x=>io.observe(x));
+setW('real');lesionUI();vUI();rUI('noise 0.05');drawHex(.85);refreshEye();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
