@@ -1,7 +1,7 @@
-<a href="docs/index.html"><img src="assets/readme/hero.jpg" alt="Flyvis. We rebuilt a fruit fly's nose and eye from its wiring diagram, then broke both with the same lesion toolkit. The nose forgets five times less than a network its size. The eye never misses a looming threat, until 1% of its neurons go dark." width="100%"></a>
+<a href="https://raw.githack.com/kamikaze1306/flyvis-wbn/main/docs/index.html"><img src="assets/readme/hero.jpg" alt="Flyvis. We rebuilt a fruit fly's nose and eye from its wiring diagram, then broke both with the same lesion toolkit. The nose forgets five times less than a network its size. The eye never misses a looming threat, until 1% of its neurons go dark." width="100%"></a>
 
 <p align="center">
-  <a href="docs/index.html"><b>Open the 3D visualizer</b></a> &nbsp;·&nbsp;
+  <a href="https://raw.githack.com/kamikaze1306/flyvis-wbn/main/docs/index.html"><b>Open the 3D visualizer</b></a> &nbsp;·&nbsp;
   <a href="#the-nose">The nose</a> &nbsp;·&nbsp;
   <a href="#the-eye">The eye</a> &nbsp;·&nbsp;
   <a href="#same-toolkit-opposite-answers">Damage</a> &nbsp;·&nbsp;
@@ -107,9 +107,9 @@ The same `damage_curve()` call, the same "silence and do not retrain" rule, two 
 
 ## The visualizer
 
-[`docs/index.html`](docs/index.html) is an interactive 3D hologram of a fruit fly with both circuits inside its head. Scroll and the camera flies in: rewire the mushroom body, lesion its hubs, turn APL inhibition up and down, play three years of sensor drift, watch a looming disk cross the 721 facets of the eye and silence optic-lobe cell types one at a time, while the readouts show the measured accuracies.
+[**Open it in your browser**](https://raw.githack.com/kamikaze1306/flyvis-wbn/main/docs/index.html). The page, [`docs/index.html`](docs/index.html), is an interactive 3D hologram of a fruit fly with both circuits inside its head. Scroll and the camera flies in: rewire the mushroom body, lesion its hubs, turn APL inhibition up and down, play three years of sensor drift, watch a looming disk cross the 721 facets of the eye and silence optic-lobe cell types one at a time, while the readouts show the measured accuracies.
 
-It is a single HTML file (three.js r128 and Google Fonts from CDNs). Open it in a browser, or serve it with GitHub Pages from the `docs/` folder. The fly and the circuit positions are drawn by hand; the counts, degrees and every number come from the results above, and the optic-lobe graph is the real flyvis `fib25-fib19_v2.2` connectome.
+It is a single HTML file (three.js r128 and Google Fonts from CDNs), so it also runs straight from a downloaded copy of the repo. The fly and the circuit positions are drawn by hand; the counts, degrees and every number come from the results above, and the optic-lobe graph is the real flyvis `fib25-fib19_v2.2` connectome.
 
 <br>
 
